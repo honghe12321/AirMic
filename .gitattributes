@@ -1,0 +1,10 @@
+* text=auto
+/gradlew text eol=lf
+/gradlew.bat text eol=crlf
+*.jar binary
+*.gz binary
+*.webp binary
+*.png binary
+/third_party/COPYING -text
+/third_party/*.txt -text
+/engine/src/main/assets/licenses/* -text
