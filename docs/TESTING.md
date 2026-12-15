@@ -10,7 +10,7 @@
 
 ## 先验证电视
 
-使用 [电视测试表](docs/television-matrix.csv)。首轮只打开电视端。音量调低，记下电视型号、固件、实际输出、播放器和系统音效基线。保持相同音量、房间位置、路由和负载，每组至少重复三次。没有开关填 N/A，切换后确认选项未被系统联动修改。
+使用 [电视测试表](measurements/television-matrix.csv)。首轮只打开电视端。音量调低，记下电视型号、固件、实际输出、播放器和系统音效基线。保持相同音量、房间位置、路由和负载，每组至少重复三次。没有开关填 N/A，切换后确认选项未被系统联动修改。
 
 1. **Oboe 输出**。默认独占优先、2 倍 burst，开启接收。按“测音 30 秒”，进入诊断，记录实际共享和性能模式、帧数、采样率、时间戳估计、XRun 增量。停止后逐组更换强制共享和 1、2、3、4 倍缓冲。听有无短音遗漏和爆音。低延迟标志只说明流属性。时间戳估计已经偏大时，先排查电视及输出链路。
 2. **伴奏共存**。测音开启后选“后台运行”，切到真实 K 歌软件、音乐或 MV。检查两路是否同时可听、有无暂停、压低、变速和静音。再先放音乐、后开接收和测音。每种顺序都做暂停恢复、切歌、换播放器、返回调音台和切换输出。使用持续人声再重复。记录服务存活、系统轨道状态和实际听感三项。
@@ -55,14 +55,26 @@ python tools/latency.py --analyze muted.wav
 
 ## 自动化回归
 
+下列命令从仓库根目录运行。Android 构建需要 [README 列出的工具链](../README.md)。主机测试使用本机 C++17 编译器、CMake 3.22 或更高版本和 Python 3.10 或更高版本。
+
 ```powershell
-.\gradlew.bat :engine:testDebugUnitTest :engine:lintDebug :app:lintDebug :app-tv:lintDebug
+.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :engine:testDebugUnitTest :app:lintDebug :engine:lintDebug
 python tools/test_latency.py
-# 用带 C++17 标准库的本机编译器，勿使用定义 NDEBUG 的构建
-g++ -std=c++17 -O2 -pthread -Iengine/src/main/cpp tests/audio.cpp -o audio-test.exe
-.\audio-test.exe
-.\audio-test.exe 14400 150 0 0 6000 0 0
-.\audio-test.exe 120 100 100 4000 6000 50 320000
+cmake -S tests/native -B build/native-tests -DCMAKE_BUILD_TYPE=Release
+cmake --build build/native-tests --config Release
+ctest --test-dir build/native-tests -C Release --output-on-failure
+```
+
+应用单元测试覆盖首次选择、活动会话优先级和最近地址。引擎单元测试覆盖角色状态、握手、分帧、认证、重放与异常输入。主机 CTest 在 Release 下也启用断言，执行基础音频测试、四小时加速漂移模拟和含丢包、重复、乱序及断网的仿真。运行 `ctest --test-dir build/native-tests -C Release -V` 可查看队列和漂移统计。仿真时长不能当作硬件运行时间。
+
+若无需 CMake，可用下面的方式直接编译并传入自定义参数。Windows 使用支持 C++17 的 g++，其他系统可调整输出程序名称。
+
+```powershell
+New-Item -ItemType Directory -Force -Path build | Out-Null
+g++ -std=c++17 -O2 -pthread -Iengine/src/main/cpp tests/native/audio_test.cpp -o build/audio-test.exe
+.\build\audio-test.exe
+.\build\audio-test.exe 14400 150 0 0 6000 0 0
+.\build\audio-test.exe 120 100 100 4000 6000 50 320000
 ```
 
 C++ 自定义参数依次为模拟秒数、发送时钟 ppm、万分之几的丢包、均匀随机抖动半幅 µs、固定延迟 µs、万分之几的重复、从第 10 秒起断网的 µs。抖动幅度大于半帧会自然产生乱序。默认跑环形队列并发、分帧、重排、回绕、异常输入、滤波、限幅、混响、双声部、啸叫和漂移测试。

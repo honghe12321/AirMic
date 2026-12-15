@@ -4,12 +4,19 @@
 
 | 模块 | 责任 |
 |---|---|
-| app | 唯一应用入口。首次选择角色，保存本机偏好，运行中切换需确认停止。发送界面使用 Compose / Material 3。发现、连接、录音授权、输入选择、采集电平历史、增益、预设、调试。沿用原工程模块名 |
-| app-tv | 接收界面 Android 库，随 app 打包。支持 Compose for TV 和手机触控调音、配对、路由诊断、主动断开、后台和本地测音 |
-| engine | 两端共享的服务、协议、传输、认证、JNI 和 C++17 信号处理 |
-| tests/player | 只为测试而构建的独立包。获得媒体焦点后播放 330 Hz 缓变音，60 秒自动结束 |
+| [app](../app) | 唯一产品应用。普通桌面与电视入口共用 MainActivity。角色选择、权限、发送端、接收端、遥控器与触屏交互。 |
+| [engine](../engine) | Android 库。管理前台服务、会话状态、传输、认证、JNI 和 C++17 实时音频。 |
+| [tests/player](../tests/player) | 测试用独立应用。获得媒体焦点后播放 330 Hz 缓变音，60 秒自动结束。 |
 
-手机和电视安装同一 APK，各自选择角色。包名沿用 com.yexinghe.pocketktv.mobile，同时注册普通和 Leanback 桌面入口。单台设备一次只运行一个角色，运行中的 AudioService 决定显示哪个界面，等待会话完全关闭后才开放角色选择。两边都不依赖云或账号。没有录音文件、系统混音采集或虚拟麦克风。通信代码在 engine/src/main/java/com/yexinghe/pocketktv，音频代码在 engine/src/main/cpp。
+手机和电视安装同一个 APK，包名保持 `com.yexinghe.pocketktv.mobile`。应用同时注册普通和 Leanback 桌面入口。单台设备同一时间只运行一个角色。没有云端账号、录音文件、系统混音采集或虚拟麦克风。
+
+## 代码入口
+
+- [MainActivity](../app/src/main/java/com/yexinghe/pocketktv/mobile/MainActivity.kt) 托管 Compose。[PocketKtvApp](../app/src/main/java/com/yexinghe/pocketktv/mobile/ui/PocketKtvApp.kt) 处理角色选择、重启恢复和切换确认。活动会话优先于本机偏好，正在停止时保留原控制界面，等待音频流和端口释放。
+- [发送端](../app/src/main/java/com/yexinghe/pocketktv/mobile/ui/sender) 负责配对、输入选择和电平显示。[接收端](../app/src/main/java/com/yexinghe/pocketktv/mobile/ui/receiver) 负责双路混音控制、测音和诊断。电视模式只影响默认焦点和控件样式。手机也能作为接收端。
+- [AudioCommands](../engine/src/main/java/com/yexinghe/pocketktv/AudioCommands.kt) 在应用内部封装控制命令。启动时必须给出 `AudioRole`，缺失或无效的角色和分帧档位会被拒绝。网络协议仍按原有格式编码，见[通信协议](PROTOCOL.md)。
+- [AudioService](../engine/src/main/java/com/yexinghe/pocketktv/AudioService.kt) 管理前台服务生命周期。[传输层](../engine/src/main/java/com/yexinghe/pocketktv/Transport.kt) 处理 Wi-Fi 和蓝牙会话。[原生引擎](../engine/src/main/cpp) 执行采集、播放、缓冲和混音，详见[音频引擎](AUDIO_ENGINE.md)。
+- [主机测试](../tests/native) 直接包含生产引擎头文件。[测量工具](../tools) 在电脑上分析延迟或采集匿名指标，详见[验证步骤](TESTING.md)。
 
 ## 生命周期
 

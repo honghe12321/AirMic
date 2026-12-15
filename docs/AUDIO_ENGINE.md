@@ -4,7 +4,7 @@
 
 手机由 Oboe 打开输入，优先 Unprocessed、单声道、Float。原生采样率不强制指定。协议使用 48 kHz。C++ 在输入回调内保留跨回调的小数相位，转换采样率、限幅并按 120、240 或 480 个样本组帧。每次回调可产生多个帧。32 槽 SPSC 满时计数并跳过该帧，包线程按入队单调时间跳过等待超过 20 ms（稳定档 30 ms）的旧音频。采集计数继续前进。
 
-电视的解密线程把每路有效帧写入独立 32 槽 SPSC。播放回调每路最多取 32 个包，写入按扩展帧号索引的 32 槽重排表。混音、插值、滤波和保护均使用 Float32。单声道总线复制到设备实际输出声道。实时路径不申请堆内存、不执行网络或文件 IO、不调用 Java、不等待互斥锁。音频引擎代码集中在 [AndroidAudio.cpp](engine/src/main/cpp/AndroidAudio.cpp)、[Stream.hpp](engine/src/main/cpp/Stream.hpp) 和 [Effects.hpp](engine/src/main/cpp/Effects.hpp)。
+电视的解密线程把每路有效帧写入独立 32 槽 SPSC。播放回调每路最多取 32 个包，写入按扩展帧号索引的 32 槽重排表。混音、插值、滤波和保护均使用 Float32。单声道总线复制到设备实际输出声道。实时路径不申请堆内存、不执行网络或文件 IO、不调用 Java、不等待互斥锁。音频引擎代码集中在 [AndroidAudio.cpp](../engine/src/main/cpp/AndroidAudio.cpp)、[Stream.hpp](../engine/src/main/cpp/Stream.hpp) 和 [Effects.hpp](../engine/src/main/cpp/Effects.hpp)。
 
 | 档位 | 帧 | 净载荷 | 启动目标 | 通常自适应区间 |
 |---|---:|---:|---:|---:|
