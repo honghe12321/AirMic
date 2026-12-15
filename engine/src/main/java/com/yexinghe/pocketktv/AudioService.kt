@@ -21,30 +21,6 @@ import kotlinx.coroutines.flow.update
 import java.util.concurrent.atomic.AtomicBoolean
 
 private const val CHANNEL = "live_audio"
-private const val START = "start"
-private const val STOP = "stop"
-private const val MUTE = "mute"
-private const val COMMAND = "command"
-private const val KICK = "kick"
-private const val MIX = "mix"
-
-fun Context.startAudio(config: Config) {
-    startForegroundService(Intent(this,AudioService::class.java).setAction(START)
-        .putExtra("bluetooth",config.bluetooth).putExtra("tv",config.tv).putExtra("ip",config.ip).putExtra("code",config.code)
-        .putExtra("profile",config.profile.ordinal).putExtra("shared",config.shared)
-        .putExtra("bursts",config.bursts).putExtra("device",config.device).putExtra("retry",config.retry))
-}
-
-private fun Context.control(action: String, arg: Int=0) =
-    Intent(this, AudioService::class.java).setAction(action).putExtra("arg",arg)
-fun Context.stopAudio() { startService(control(STOP)) }
-fun Context.tone(seconds: Int) { startService(control(COMMAND,seconds)) }
-fun Context.resetProtection() = tone(-1)
-fun Context.kick(index: Int) { startService(control(KICK,index)) }
-fun Context.setMix(mix: Mix, index: Int = -1) {
-    startService(control(MIX,index).putExtra("db",mix.db).putExtra("mute",mix.mute)
-        .putExtra("effect",mix.effect).putExtra("gate",mix.gate))
-}
 
 fun AudioDeviceInfo.description(): String {
     val kind = when(type) {
@@ -80,12 +56,12 @@ class AudioService : Service() {
     }
     override fun onBind(intent:Intent?) = null
 
-    private fun notification(tv: Boolean): Notification {
+    private fun notification(isReceiver: Boolean): Notification {
         val flags=PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         val open=packageManager.getLaunchIntentForPackage(packageName)
         val builder=Notification.Builder(this,CHANNEL)
             .setSmallIcon(R.drawable.ic_mic).setOngoing(true).setOnlyAlertOnce(true)
-            .setContentTitle(if (tv) "PocketKTV · 接收人声" else "PocketKTV · 无线麦克风")
+            .setContentTitle(if (isReceiver) "PocketKTV · 接收人声" else "PocketKTV · 无线麦克风")
             .setContentText(if (state.value.mix.mute) "已静音" else "点按返回控制台")
             .setCategory(Notification.CATEGORY_SERVICE)
         if (open!=null) builder.setContentIntent(PendingIntent.getActivity(this,0,open,flags))
@@ -102,10 +78,10 @@ class AudioService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val arg=intent?.getIntExtra("arg",-1) ?: -1
         if (intent?.action==START && job==null) {
-            val config=Config(intent.getBooleanExtra("tv",false),intent.getStringExtra("ip").orEmpty(),
-                intent.getStringExtra("code").orEmpty(),Profile.entries[intent.getIntExtra("profile",1)],
-                intent.getBooleanExtra("shared",false),intent.getIntExtra("bursts",2),
-                intent.getIntExtra("device",0),intent.getBooleanExtra("retry",true),intent.getBooleanExtra("bluetooth",false))
+            val config = intent.audioConfig() ?: run {
+                stopSelf(startId)
+                return START_NOT_STICKY
+            }
             try { begin(config) } catch(e:Exception) {
                 state.value=SessionState(Phase.ERROR,e.message ?: "启动服务失败",role=config.role)
                 stopSelf()
@@ -128,20 +104,20 @@ class AudioService : Service() {
                 }
                 scope.launch { session.controls() }
                 if (before!=state.value.mix.mute)
-                    getSystemService(NotificationManager::class.java).notify(8,notification(session.config.tv))
+                    getSystemService(NotificationManager::class.java).notify(8,notification(session.config.isReceiver))
             }
         }
         return START_NOT_STICKY
     }
 
     private fun begin(c: Config) {
-        state.value=SessionState(phase=Phase.OPENING,role=c.role,mix=Mix(db=if(c.tv) -6 else 0))
+        state.value=SessionState(phase=Phase.OPENING,role=c.role,mix=Mix(db=if(c.isReceiver) -6 else 0))
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL,"实时音频",NotificationManager.IMPORTANCE_LOW))
         when {
-            c.tv -> startForeground(8,notification(true),ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-            Build.VERSION.SDK_INT>=30 -> startForeground(8,notification(false),ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
-            else -> startForeground(8,notification(false))
+            c.isReceiver -> startForeground(8,notification(c.isReceiver),ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+            Build.VERSION.SDK_INT>=30 -> startForeground(8,notification(c.isReceiver),ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+            else -> startForeground(8,notification(c.isReceiver))
         }
         wake=getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,
             "PocketKTV:audio").also { it.setReferenceCounted(false); it.acquire(30*60*1000L) }
@@ -153,14 +129,14 @@ class AudioService : Service() {
             var error: String?=null
             var ad: AutoCloseable?=null
             try {
-                if (c.tv) {
+                if (c.isReceiver) {
                     engine.open()
                     session.controls()
                     fun failed() { state.update { it.copy(note="自动发现不可用，请使用 IP 地址") } }
                     if (!c.bluetooth) ad=runCatching { advertise(this@AudioService,::failed) }.onFailure { failed() }.getOrNull()
                 }
                 coroutineScope {
-                    launch { monitor(am,c.tv) }
+                    launch { monitor(am,c.isReceiver) }
                     session.run()
                 }
             } catch (e: Exception) {
@@ -183,7 +159,7 @@ class AudioService : Service() {
         }
     }
 
-    private suspend fun monitor(am: AudioManager,tv: Boolean) {
+    private suspend fun monitor(am: AudioManager,isReceiver: Boolean) {
         val start=nowUs()
         var renewed = start
         var lastTicks=-1
@@ -217,9 +193,9 @@ class AudioService : Service() {
             if (stagnant==0) attempts=0
             if (deviceId!=a[3] || now-lastCheck>2000000) {
                 deviceId=a[3]
-                val kind=if (tv) AudioManager.GET_DEVICES_OUTPUTS else AudioManager.GET_DEVICES_INPUTS
+                val kind=if (isReceiver) AudioManager.GET_DEVICES_OUTPUTS else AudioManager.GET_DEVICES_INPUTS
                 route=am.getDevices(kind).firstOrNull { it.id==deviceId }?.description() ?: "系统未报告设备 (#$deviceId)"
-                if(tv) state.update { it.copy(host=if (session.config.bluetooth) "蓝牙 · Opus" else localIp(this)) }
+                if(isReceiver) state.update { it.copy(host=if (session.config.bluetooth) "蓝牙 · Opus" else localIp(this)) }
                 lastCheck=now
             }
             session.refresh(a)

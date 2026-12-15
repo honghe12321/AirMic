@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "PocketKTV"
-include(":app", ":app-tv", ":engine", ":tests:player")
+rootProject.name = "AirMic"
+include(":app", ":engine", ":tests:player")

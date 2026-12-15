@@ -44,7 +44,7 @@ class AudioIntegrationTest {
     // Only run on a dedicated test device. Emits two quiet tones and never opens input.
     @Test fun twoAuthenticatedSendersThroughOboe() = runBlocking(Dispatchers.IO) {
         val context=InstrumentationRegistry.getInstrumentation().targetContext
-        val cfg=Config(true,shared=true)
+        val cfg=Config(AudioRole.RECEIVER, shared = true)
         val engine=Engine(cfg)
         val state=MutableStateFlow(SessionState())
         val session=TransportSession(context,cfg,engine,state)

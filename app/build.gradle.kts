@@ -27,10 +27,11 @@ kotlin { compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 dependencies {
     implementation(project(":engine"))
-    implementation(project(":app-tv"))
     implementation(platform(libs.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.activity)
     implementation(libs.compose.material)
+    implementation(libs.compose.tv)
     implementation(libs.lifecycle)
+    testImplementation(libs.junit)
 }

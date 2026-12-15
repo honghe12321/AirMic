@@ -2,7 +2,7 @@ package com.yexinghe.pocketktv
 
 internal object Native {
     init { System.loadLibrary("pocketktv") }
-    external fun open(tv: Boolean, shared: Boolean, samples: Int, device: Int, bursts: Int): Long
+    external fun open(isReceiver: Boolean, shared: Boolean, samples: Int, device: Int, bursts: Int): Long
     external fun close(handle: Long)
     external fun createCodec(send: Boolean): Long
     external fun destroyCodec(handle: Long)
@@ -14,15 +14,12 @@ internal object Native {
     external fun stats(handle: Long): IntArray
 }
 
-data class Mix(val db: Int = -6, val mute: Boolean = false, val effect: Int = 0, val gate: Boolean = false)
-val effects = listOf("原声","小房间","KTV 包厢","大厅","演唱会")
-
 // Only workers use this monitor. Oboe's callback never crosses JNI or acquires it.
 internal class Engine(private val config: Config) : AutoCloseable {
     private var handle = 0L
     @Synchronized fun open() {
         close()
-        handle = Native.open(config.tv, config.shared, config.profile.samples, config.device, config.bursts)
+        handle = Native.open(config.isReceiver, config.shared, config.profile.samples, config.device, config.bursts)
         check(handle != 0L)
     }
     @Synchronized override fun close() {

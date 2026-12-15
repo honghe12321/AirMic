@@ -109,13 +109,13 @@ internal class TransportSession(
     @Synchronized fun controls() {
         bluetooth?.let { it.controls(); return }
         val state=ui.value
-        engine.mix(-1,0,if (config.tv) state.mix else Mix(db=0,mute=state.mix.mute))
-        if (config.tv) state.tracks.forEachIndexed { i,t -> if (t!=null) applyMix(i,t) }
+        engine.mix(-1,0,if (config.isReceiver) state.mix else Mix(db=0,mute=state.mix.mute))
+        if (config.isReceiver) state.tracks.forEachIndexed { i,t -> if (t!=null) applyMix(i,t) }
     }
 
     suspend fun run() {
         try {
-            if (bluetooth != null) bluetooth.run() else if (config.tv) serve() else connect()
+            if (bluetooth != null) bluetooth.run() else if (config.isReceiver) serve() else connect()
         } catch (e: IOException) {
             // Closing the listener interrupts accept(). Distinguish a requested
             // shutdown from a transport error while this session is still active.
@@ -325,7 +325,7 @@ internal class TransportSession(
             previousSent=count
             ui.update { it.copy(sentPps=pps) }
         }
-        if (!config.tv) return
+        if (!config.isReceiver) return
         val peers=seats.snapshot()
         peers.forEachIndexed { index,p ->
             if (p==null) return@forEachIndexed
@@ -347,10 +347,10 @@ internal class TransportSession(
 
     fun reopen() {
         if (bluetooth != null) {
-            if (config.tv || bluetooth.capturing) { engine.open(); controls() }
+            if (config.isReceiver || bluetooth.capturing) { engine.open(); controls() }
             return
         }
-        if (!config.tv && !captureActive) return
+        if (!config.isReceiver && !captureActive) return
         engine.open()
         controls()
         ui.update { it.copy(reopens=it.reopens+1) }

@@ -1,14 +1,12 @@
-package com.yexinghe.pocketktv.mobile
+package com.yexinghe.pocketktv.mobile.ui.sender
 
 import android.Manifest
-import android.content.Context
 import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,9 +17,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
@@ -29,49 +24,21 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.core.content.edit
 import com.yexinghe.pocketktv.*
-import kotlin.math.log10
+import com.yexinghe.pocketktv.mobile.DevicePreferences
+import com.yexinghe.pocketktv.mobile.ui.diagnostics
+import com.yexinghe.pocketktv.mobile.ui.ms
 
 @Composable
-private fun Meter(state: SessionState) {
-    var history by remember { mutableStateOf(emptyList<Float>()) }
-    LaunchedEffect(state.audio) {
-        history=if(state.audio.isEmpty()) emptyList() else (history+state.peak).takeLast(56)
-    }
-    val color=MaterialTheme.colorScheme.primary
-    Column(Modifier.fillMaxWidth().padding(16.dp)) {
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-            Text("输入电平",fontWeight=FontWeight.Bold)
-            Text(if (state.peak>0) "%.1f dBFS".format(20*log10(state.peak)) else "— dBFS")
-        }
-        Canvas(Modifier.fillMaxWidth().height(76.dp)) {
-            val step=size.width/56
-            for(i in 0 until 56) {
-                val peak=history.getOrNull(i-56+history.size) ?: 0f
-                val level=if (peak>0) (1+log10(peak)/3).coerceIn(0f,1f) else 0f
-                val x=(i+.5f)*step
-                drawLine(if(peak>.92f) Color(0xFFFC7864) else color.copy(alpha=if(peak>0) 1f else .22f),
-                    Offset(x,center.y-level*center.y*.9f),Offset(x,center.y+level*center.y*.9f),
-                    step*.54f, StrokeCap.Round)
-            }
-        }
-        Text("RTT  ${ms(state.rttUs)}     发送  ${state.sentPps} 包/s     已接收 ${state.received}",
-            fontSize=12.sp)
-    }
-}
-
-@Composable
-internal fun SenderScreen(switchRole: () -> Unit) {
+internal fun SenderScreen(preferences: DevicePreferences, switchRole: () -> Unit) {
     val ctx=LocalContext.current
     val focus=LocalFocusManager.current
     val session by AudioService.ui.collectAsStateWithLifecycle()
     val state = session.forRole(AudioRole.SENDER)
-    val prefs=remember { ctx.getSharedPreferences("devices",Context.MODE_PRIVATE) }
-    var history by remember { mutableStateOf(prefs.getString("ips","").orEmpty().split(',').filter { it.isNotEmpty() }) }
+    var history by remember { mutableStateOf(preferences.recentHosts) }
     var ip by rememberSaveable { mutableStateOf(history.firstOrNull().orEmpty()) }
     var code by remember { mutableStateOf("") }
-    var profile by rememberSaveable { mutableIntStateOf(prefs.getInt("mode",1)) }
+    var profile by rememberSaveable { mutableStateOf(preferences.profile) }
     var bluetooth by rememberSaveable { mutableStateOf(false) }
     var address by rememberSaveable { mutableStateOf("") }
     var paired by remember { mutableStateOf(emptyList<Pair<String,String>>()) }
@@ -95,11 +62,7 @@ internal fun SenderScreen(switchRole: () -> Unit) {
     }
     LaunchedEffect(state.phase) {
         if(!bluetooth && state.phase==Phase.STREAMING) {
-            history=(listOf(state.host)+history).distinct().take(4)
-            prefs.edit {
-                putString("ips",history.joinToString(","))
-                putInt("mode",profile)
-            }
+            history = preferences.rememberConnection(state.host, profile)
         }
     }
     fun begin() {
@@ -108,8 +71,15 @@ internal fun SenderScreen(switchRole: () -> Unit) {
             return
         }
         warning=""
-        ctx.startAudio(Config(false,if(bluetooth) address else ip.trim(),code,
-            if(bluetooth) Profile.STABLE else Profile.entries[profile],device=device,retry=retry,bluetooth=bluetooth))
+        ctx.startAudio(Config(
+            role = AudioRole.SENDER,
+            ip = if (bluetooth) address else ip.trim(),
+            code = code,
+            profile = if (bluetooth) Profile.STABLE else profile,
+            device = device,
+            retry = retry,
+            bluetooth = bluetooth
+        ))
     }
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { begin() }
     BackHandler(debug) { debug=false }
@@ -134,8 +104,8 @@ internal fun SenderScreen(switchRole: () -> Unit) {
             Text(if(bluetooth) "RFCOMM · Opus 10 ms · 延迟可能较高，请先完成系统配对"
                 else "局域网 UDP · 48 kHz / 16 bit / 单声道")
             Text("停止麦克风后可调整输入和分帧",fontSize=13.sp)
-            if (!bluetooth) Profile.entries.forEachIndexed { i,p ->
-                FilterChip(selected=profile==i,onClick={profile=i},enabled=!running,label={Text(p.label)})
+            if (!bluetooth) Profile.entries.forEach { p ->
+                FilterChip(selected=profile == p, onClick={profile = p},enabled=!running,label={Text(p.label)})
             }
             val inputs=remember { ctx.getSystemService(AudioManager::class.java).getDevices(AudioManager.GET_DEVICES_INPUTS) }
             val choices=listOf(0 to "跟随系统")+inputs.map { it.id to it.description() }
@@ -163,21 +133,21 @@ internal fun SenderScreen(switchRole: () -> Unit) {
                         FilterChip(address==mac,{address=mac},{ Text("$name · $mac") })
                     }
                 } else {
-                found.forEach { (name,address) ->
-                    OutlinedButton(onClick={ ip=address }) { Text("$name  ·  $address") }
-                }
-                OutlinedTextField(value=ip,onValueChange={ ip=it.trim().take(15) },
-                    label={ Text("接收端 IPv4 地址") },singleLine=true,modifier=Modifier.fillMaxWidth(),
-                    keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))
-                if(history.size>1) TextButton(onClick={ip=history[(history.indexOf(ip)+1)%history.size]}) {
-                    Text("切换最近连接的设备")
-                }
+                    found.forEach { (name,address) ->
+                        OutlinedButton(onClick={ ip=address }) { Text("$name  ·  $address") }
+                    }
+                    OutlinedTextField(value=ip,onValueChange={ ip=it.trim().take(15) },
+                        label={ Text("接收端 IPv4 地址") },singleLine=true,modifier=Modifier.fillMaxWidth(),
+                        keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))
+                    if(history.size>1) TextButton(onClick={ip=history[(history.indexOf(ip)+1)%history.size]}) {
+                        Text("切换最近连接的设备")
+                    }
                 }
                 OutlinedTextField(value=code,onValueChange={ code=it.filter(Char::isDigit).take(6) },
                     label={ Text("接收端的 6 位配对码") },singleLine=true,modifier=Modifier.fillMaxWidth(),
                     keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword))
             }
-            Surface(shape=RoundedCornerShape(20.dp)) { Meter(state) }
+            Surface(shape=RoundedCornerShape(20.dp)) { InputMeter(state) }
             Button(onClick={
                 focus.clearFocus()
                 if(running) ctx.stopAudio()
@@ -206,7 +176,7 @@ internal fun SenderScreen(switchRole: () -> Unit) {
                     FilterChip(mix.gate,{ctx.setMix(mix.copy(gate=!mix.gate))},{Text("轻降噪")})
                 }
             }
-            Text(if (bluetooth) "蓝牙  ·  Opus 48 kHz  ·  10 ms" else "Wi-Fi  ·  PCM 48 kHz  ·  ${Profile.entries[profile].label}",fontSize=14.sp,color=palette.primary)
+            Text(if (bluetooth) "蓝牙  ·  Opus 48 kHz  ·  10 ms" else "Wi-Fi  ·  PCM 48 kHz  ·  ${profile.label}",fontSize=14.sp,color=palette.primary)
             Text("从低音量开始，麦克风远离接收端扬声器。",fontSize=14.sp)
         }
     }

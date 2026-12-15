@@ -57,7 +57,7 @@ internal class BluetoothSession(
 
     fun controls() {
         val s=ui.value
-        engine.mix(-1,0,if(config.tv) s.mix else Mix(db=0,mute=s.mix.mute))
+        engine.mix(-1,0,if(config.isReceiver) s.mix else Mix(db=0,mute=s.mix.mute))
         val track=s.tracks[0] ?: return
         val remote=track.remote
         engine.mix(0,track.id,track.mix.copy(db=(track.mix.db+remote.db).coerceIn(-36,6),
@@ -83,14 +83,14 @@ internal class BluetoothSession(
         check(context.canUseBluetooth()) { "请允许连接附近的设备" }
         val adapter=context.getSystemService(BluetoothManager::class.java)?.adapter
         check(adapter!=null && adapter.isEnabled) { "请打开系统蓝牙并完成系统配对" }
-        val listener=if (config.tv) resources.own(adapter.listenUsingRfcommWithServiceRecord("PocketKTV",uuid)) else null
+        val listener=if (config.isReceiver) resources.own(adapter.listenUsingRfcommWithServiceRecord("PocketKTV",uuid)) else null
         val watchdog=launch {
             while (isActive) {
                 delay(500)
                 if (nowUs()>deadline) current?.let { resources.release(it) }
             }
         }
-        if(config.tv) ui.update { it.copy(pin=(100000+rng.nextInt(900000)).toString()) }
+        if(config.isReceiver) ui.update { it.copy(pin=(100000+rng.nextInt(900000)).toString()) }
         var retries=0
         try {
             while (isActive) {
@@ -106,15 +106,15 @@ internal class BluetoothSession(
                 current=socket
                 deadline=nowUs()+15000000
                 try {
-                    if (!config.tv) socket.connect()
+                    if (!config.isReceiver) socket.connect()
                     ui.update { it.copy(phase=Phase.PAIRING,note="") }
                     val c=Control(socket.inputStream.buffered(),socket.outputStream.buffered())
-                    c.pair(config.tv,if(config.tv) ui.value.pin else config.code)
+                    c.pair(config.isReceiver,if(config.isReceiver) ui.value.pin else config.code)
                     packets=0
-                    if (config.tv) receive(c) else send(c)
+                    if (config.isReceiver) receive(c) else send(c)
                 } catch (e: Exception) {
                     ensureActive()
-                    if (!config.tv && (e !is IOException || !config.retry || retries>=4)) {
+                    if (!config.isReceiver && (e !is IOException || !config.retry || retries>=4)) {
                         if (e is CryptoException) error("请核对蓝牙配对码")
                         throw e
                     }
@@ -123,7 +123,7 @@ internal class BluetoothSession(
                     deadline=Long.MAX_VALUE
                     current=null
                     resources.release(socket)
-                    if(config.tv) {
+                    if(config.isReceiver) {
                         engine.mix(0,0,Mix(mute=true))
                         ui.update { it.copy(tracks=listOf(null,null)) }
                     } else {
@@ -132,7 +132,7 @@ internal class BluetoothSession(
                     }
                 }
                 ui.update { it.copy(phase=Phase.RETRY) }
-                delay(if(config.tv) 1200L else retryDelay(retries++))
+                delay(if(config.isReceiver) 1200L else retryDelay(retries++))
             }
         } finally { watchdog.cancel() }
     }

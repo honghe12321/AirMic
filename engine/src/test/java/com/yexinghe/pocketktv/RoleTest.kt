@@ -4,9 +4,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class RoleTest {
-    @Test fun roleFollowsSelectedServiceType() {
-        assertEquals(AudioRole.SENDER, Config(tv=false).role)
-        assertEquals(AudioRole.RECEIVER, Config(tv=true).role)
+    @Test fun outputDependsOnRoleForBothTransports() {
+        for (bluetooth in listOf(false, true)) {
+            assertFalse(Config(AudioRole.SENDER, bluetooth = bluetooth).isReceiver)
+            assertTrue(Config(AudioRole.RECEIVER, bluetooth = bluetooth).isReceiver)
+        }
     }
 
     @Test fun sessionKeepsItsRoleUntilResourcesAreReleased() {

@@ -1,4 +1,4 @@
-package com.yexinghe.pocketktv.mobile
+package com.yexinghe.pocketktv.mobile.ui
 
 import android.content.res.Configuration
 import androidx.compose.foundation.Canvas
