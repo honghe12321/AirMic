@@ -5,10 +5,10 @@ plugins {
 
 android {
     namespace = "com.yexinghe.pocketktv"
-    compileSdk = 35
+    compileSdk = libs.versions.compileSdk.get().toInt()
     ndkVersion = libs.versions.ndk.get()
     defaultConfig {
-        minSdk = 29
+        minSdk = libs.versions.minSdk.get().toInt()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64") }
         externalNativeBuild.cmake { arguments += "-DANDROID_STL=c++_shared" }

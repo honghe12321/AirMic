@@ -1,19 +1,22 @@
+# Local IDE and SDK settings
+/.idea/
 *.iml
-.gradle
-/local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
-.DS_Store
-/build
-**/build/
-*.wav
-.kotlin/
-__pycache__/
-/captures
-.externalNativeBuild
-.cxx
 local.properties
+.DS_Store
+
+# Build outputs and caches
+.gradle/
+.kotlin/
+build/
+.externalNativeBuild/
+.cxx/
+__pycache__/
+*.apk
+*.aab
+
+# Signing material and local recordings
+*.keystore
+*.jks
+keystore.properties
+/captures/
+*.wav

@@ -1,13 +1,13 @@
 plugins { alias(libs.plugins.android.application) }
 android {
     namespace = "com.yexinghe.focusprobe"
-    compileSdk = 35
+    compileSdk = libs.versions.compileSdk.get().toInt()
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
     defaultConfig {
-        minSdk = 29
-        targetSdk = 35
+        minSdk = libs.versions.minSdk.get().toInt()
+        targetSdk = libs.versions.targetSdk.get().toInt()
     }
 }

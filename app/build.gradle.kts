@@ -6,13 +6,13 @@ plugins {
 
 android {
     namespace = "com.yexinghe.pocketktv.mobile"
-    compileSdk = 35
+    compileSdk = libs.versions.compileSdk.get().toInt()
     ndkVersion = libs.versions.ndk.get()
     defaultConfig {
         applicationId = "com.yexinghe.pocketktv.mobile"
-        minSdk = 29
+        minSdk = libs.versions.minSdk.get().toInt()
         ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64") }
-        targetSdk = 35
+        targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = 2
         versionName = "0.2"
     }
