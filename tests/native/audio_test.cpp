@@ -1,3 +1,7 @@
+#ifdef NDEBUG
+#error "The audio tests require assertions. Build with CMake or undefine NDEBUG."
+#endif
+
 #include "Effects.hpp"
 #include <cassert>
 #include <iostream>
