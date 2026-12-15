@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:label="PocketKTV Focus Probe" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar">
+        <activity android:name=".Probe" android:exported="true" android:screenOrientation="landscape"/>
+    </application>
+</manifest>

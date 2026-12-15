@@ -1,0 +1,15 @@
+﻿trial,tv_model,firmware,phone,player,order,route,sharing_request,burst_multiplier,profile,dolby,surround,ai_sound,av_sync,game_mode,actual_sharing,performance,rate,frames_per_burst,buffer_frames,oboe_median_ms,xrun_delta,underrun_delta,both_audible,player_paused,voice_ducked,acoustic_n,acoustic_median_ms,acoustic_p95_ms,notes
+baseline,,,,,receiver-first,builtin,prefer-exclusive,2,balanced,default,default,default,default,default,,,,,,,,,,,,,,,pending
+music-first,,,,,player-first,builtin,prefer-exclusive,2,balanced,default,default,default,default,default,,,,,,,,,,,,,,,pending
+shared,,,,,receiver-first,builtin,shared,2,balanced,default,default,default,default,default,,,,,,,,,,,,,,,pending
+one-burst,,,,,receiver-first,builtin,prefer-exclusive,1,balanced,default,default,default,default,default,,,,,,,,,,,,,,,pending
+dolby,,,,,receiver-first,builtin,prefer-exclusive,2,balanced,off,default,default,default,default,,,,,,,,,,,,,,,pending
+surround,,,,,receiver-first,builtin,prefer-exclusive,2,balanced,default,off,default,default,default,,,,,,,,,,,,,,,pending
+ai,,,,,receiver-first,builtin,prefer-exclusive,2,balanced,default,default,off,default,default,,,,,,,,,,,,,,,pending
+av-sync,,,,,receiver-first,builtin,prefer-exclusive,2,balanced,default,default,default,off,default,,,,,,,,,,,,,,,pending
+game,,,,,receiver-first,builtin,prefer-exclusive,2,balanced,default,default,default,default,on,,,,,,,,,,,,,,,pending
+all-off,,,,,receiver-first,builtin,prefer-exclusive,2,balanced,off,off,off,off,default,,,,,,,,,,,,,,,pending
+arc,,,,,receiver-first,hdmi-arc,prefer-exclusive,2,balanced,default,default,default,default,default,,,,,,,,,,,,,,,pending
+earc,,,,,receiver-first,hdmi-earc,prefer-exclusive,2,balanced,default,default,default,default,default,,,,,,,,,,,,,,,pending
+line,,,,,receiver-first,wired,prefer-exclusive,2,balanced,default,default,default,default,default,,,,,,,,,,,,,,,pending
+bt-speaker,,,,,receiver-first,bluetooth-out,prefer-exclusive,2,balanced,default,default,default,default,default,,,,,,,,,,,,,,,pending
