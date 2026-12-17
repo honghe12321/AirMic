@@ -13,10 +13,12 @@
 ## 代码入口
 
 - [MainActivity](../app/src/main/java/com/yexinghe/pocketktv/mobile/MainActivity.kt) 托管 Compose。[PocketKtvApp](../app/src/main/java/com/yexinghe/pocketktv/mobile/ui/PocketKtvApp.kt) 处理角色选择、重启恢复和切换确认。活动会话优先于本机偏好，正在停止时保留原控制界面，等待音频流和端口释放。
-- [发送端](../app/src/main/java/com/yexinghe/pocketktv/mobile/ui/sender) 负责配对、输入选择和电平显示。[接收端](../app/src/main/java/com/yexinghe/pocketktv/mobile/ui/receiver) 负责双路混音控制、测音和诊断。电视模式只影响默认焦点和控件样式。手机也能作为接收端。
+- [发送端](../app/src/main/java/com/yexinghe/pocketktv/mobile/ui/sender) 负责配对、输入选择和电平显示。[接收端](../app/src/main/java/com/yexinghe/pocketktv/mobile/ui/receiver) 负责双路混音控制、测音和诊断。宽屏采用双栏布局，电视模式使用深色界面、默认焦点和遥控器控件。手机也能作为接收端。
 - [AudioCommands](../engine/src/main/java/com/yexinghe/pocketktv/AudioCommands.kt) 在应用内部封装控制命令。启动时必须给出 `AudioRole`，缺失或无效的角色和分帧档位会被拒绝。网络协议仍按原有格式编码，见[通信协议](PROTOCOL.md)。
 - [AudioService](../engine/src/main/java/com/yexinghe/pocketktv/AudioService.kt) 管理前台服务生命周期。[传输层](../engine/src/main/java/com/yexinghe/pocketktv/Transport.kt) 处理 Wi-Fi 和蓝牙会话。[原生引擎](../engine/src/main/cpp) 执行采集、播放、缓冲和混音，详见[音频引擎](AUDIO_ENGINE.md)。
 - [主机测试](../tests/native) 直接包含生产引擎头文件。[测量工具](../tools) 在电脑上分析延迟或采集匿名指标，详见[验证步骤](TESTING.md)。
+
+两个角色共用[页面布局](../app/src/main/java/com/yexinghe/pocketktv/mobile/ui/Stage.kt)和[会话控件](../app/src/main/java/com/yexinghe/pocketktv/mobile/ui/SessionControls.kt)。调试页只改变显示内容，保持原会话。技术统计、流参数和底层错误留在调试页，普通界面保留连接、静音、音效、音量及保护提示。发送端配对码只保存在当前界面内存中。
 
 ## 生命周期
 
