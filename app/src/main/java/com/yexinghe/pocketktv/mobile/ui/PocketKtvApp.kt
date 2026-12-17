@@ -37,19 +37,25 @@ internal fun PocketKtvApp(window: Window, preferences: DevicePreferences, backgr
         if (AudioService.ui.value.activeRole == null) choosing = true else confirmStop = true
     }
 
-    val dark = isSystemInDarkTheme()
-    val lightBars = displayed != AudioRole.RECEIVER && !dark
+    val dark = isSystemInDarkTheme() || television
     SideEffect {
         WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = lightBars
-            isAppearanceLightNavigationBars = lightBars
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = !dark
         }
     }
     val colors = if (dark) darkColorScheme(
-        primary = Color(0xFF62E3C4), background = Color(0xFF0D151B),
-        surface = Color(0xFF15232B), onPrimary = Color(0xFF082B24)
+        primary = Color(0xFFC2B1FF), onPrimary = roleInk,
+        background = Color(0xFF121122), onBackground = Color(0xFFF6F4FF),
+        surface = Color(0xFF201F35), onSurface = Color(0xFFF6F4FF),
+        onSurfaceVariant = Color(0xFFC3BFD7), tertiary = Color(0xFF59F5CC),
+        secondaryContainer = Color(0xFF373452), onSecondaryContainer = Color(0xFFF3EDFF)
     ) else lightColorScheme(
-        primary = Color(0xFF006B59), background = Color(0xFFF1F6F6), surface = Color.White
+        primary = Color(0xFF613BDA), onPrimary = Color.White,
+        background = Color(0xFFF6F5FB), onBackground = roleInk,
+        surface = Color.White, onSurface = roleInk,
+        onSurfaceVariant = Color(0xFF605D76), tertiary = Color(0xFF00735D),
+        secondaryContainer = Color(0xFFEAE6FA), onSecondaryContainer = Color(0xFF48388A)
     )
     MaterialTheme(colorScheme = colors) {
         Surface(color = colors.background, modifier = Modifier.fillMaxSize()) {
@@ -72,7 +78,7 @@ internal fun PocketKtvApp(window: Window, preferences: DevicePreferences, backgr
                 title = { Text("停止并切换角色？") },
                 text = {
                     Text(if (displayed == AudioRole.RECEIVER) "接收将停止，已连接的麦克风会断开。"
-                        else "麦克风将停止采集，当前连接会断开。")
+                        else "麦克风将关闭，当前连接会断开。")
                 },
                 confirmButton = {
                     TextButton(onClick = {
