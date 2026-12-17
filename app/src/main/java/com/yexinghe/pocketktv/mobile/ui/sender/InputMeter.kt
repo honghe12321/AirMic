@@ -11,22 +11,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.yexinghe.pocketktv.SessionState
-import com.yexinghe.pocketktv.mobile.ui.ms
 import kotlin.math.log10
 
 @Composable
-internal fun InputMeter(state: SessionState) {
+internal fun InputMeter(state: SessionState, detail: Boolean = false) {
     var history by remember { mutableStateOf(emptyList<Float>()) }
     LaunchedEffect(state.audio) {
         history=if(state.audio.isEmpty()) emptyList() else (history+state.peak).takeLast(56)
     }
     val color=MaterialTheme.colorScheme.primary
-    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+    Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-            Text("输入电平",fontWeight=FontWeight.Bold)
-            Text(if (state.peak>0) "%.1f dBFS".format(20*log10(state.peak)) else "— dBFS")
+            Text(if (detail) "输入电平" else "我的声音",fontWeight=FontWeight.Bold)
+            if (detail) Text(if (state.peak>0) "%.1f dBFS".format(20*log10(state.peak)) else "— dBFS")
         }
         Canvas(Modifier.fillMaxWidth().height(76.dp)) {
             val step=size.width/56
@@ -39,7 +37,5 @@ internal fun InputMeter(state: SessionState) {
                     step*.54f, StrokeCap.Round)
             }
         }
-        Text("RTT  ${ms(state.rttUs)}     发送  ${state.sentPps} 包/s     已接收 ${state.received}",
-            fontSize=12.sp)
     }
 }
